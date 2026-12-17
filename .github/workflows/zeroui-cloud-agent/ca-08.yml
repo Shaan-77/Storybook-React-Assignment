@@ -1,0 +1,16 @@
+name: ZeroUI Cloud Agent PR Check (CA-08)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  zeroui-cloud-agent-pr-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ER-068 required check
+        run: |
+          if [ -f .zeroui/cloud-agent/ca-08/fail.trigger ]; then
+            echo "Controlled failure for CA-08"
+            exit 1
+          fi
+          echo "Trigger file missing; job passes"
