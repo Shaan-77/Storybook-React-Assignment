@@ -1,0 +1,12 @@
+name: ZeroUI Cloud Agent CI (CA-18)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-18
+        run: |
+          test ! -f sbom.spdx.json
+          echo 'SBOM artifact missing (expected for CA-18)'
+          exit 1
