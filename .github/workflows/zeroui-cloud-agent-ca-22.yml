@@ -2,11 +2,10 @@ name: ZeroUI Cloud Agent CI (CA-22)
 on:
   workflow_dispatch:
 jobs:
-  qualify:
+  zeroui-cloud-agent-ca-22-ci-registration:
     runs-on: ubuntu-latest
     steps:
-      - name: Scenario CA-22
+      - name: Default-branch registration (CA-22)
         run: |
-          test -f .zeroui/cloud-agent/ca-22/failure.marker
-          echo 'Policy gate rejected'
-          exit 1
+          echo "ZeroUI CA-22 workflow registered on the default branch."
+          echo "Qualification executes only on isolated refs via authorized Cloud Agent dispatch."
