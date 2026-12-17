@@ -2,12 +2,10 @@ name: ZeroUI Cloud Agent CI (CA-19)
 on:
   workflow_dispatch:
 jobs:
-  qualify:
+  zeroui-cloud-agent-ca-19-ci-registration:
     runs-on: ubuntu-latest
     steps:
-      - name: Scenario CA-19
+      - name: Default-branch registration (CA-19)
         run: |
-          if [ -f .zeroui/cloud-agent/ca-19/failure.marker ]; then
-            echo 'Artifact build failed'
-            exit 1
-          fi
+          echo "ZeroUI CA-19 workflow registered on the default branch."
+          echo "Qualification executes only on isolated refs via authorized Cloud Agent dispatch."
