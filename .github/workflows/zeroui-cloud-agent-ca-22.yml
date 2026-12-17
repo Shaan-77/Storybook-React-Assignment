@@ -1,0 +1,12 @@
+name: ZeroUI Cloud Agent CI (CA-22)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-22
+        run: |
+          test -f .zeroui/cloud-agent/ca-22/failure.marker
+          echo 'Policy gate rejected'
+          exit 1
