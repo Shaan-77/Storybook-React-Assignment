@@ -1,0 +1,13 @@
+name: ZeroUI Cloud Agent CI (CA-16)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-16
+        run: |
+          if [ -f .zeroui/cloud-agent/ca-16/failure.marker ]; then
+            echo 'Security scan failed on controlled marker'
+            exit 1
+          fi
