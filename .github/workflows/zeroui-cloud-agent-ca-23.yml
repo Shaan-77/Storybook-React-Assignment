@@ -1,0 +1,15 @@
+name: ZeroUI Cloud Agent CI (CA-23)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-23
+        run: |
+          target=sta
+          test -f .zeroui/cloud-agent/ca-23/failure.marker
+          if [ "$target" != "prod" ]; then
+            echo 'Non-production promotion rejected'
+            exit 1
+          fi
