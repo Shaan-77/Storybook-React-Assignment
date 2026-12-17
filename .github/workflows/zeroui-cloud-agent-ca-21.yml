@@ -1,0 +1,12 @@
+name: ZeroUI Cloud Agent CI (CA-21)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-21
+        run: |
+          test -f .zeroui/cloud-agent/ca-21/failure.marker
+          echo 'Migration check failed'
+          exit 1
