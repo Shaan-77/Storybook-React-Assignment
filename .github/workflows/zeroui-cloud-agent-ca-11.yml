@@ -1,0 +1,9 @@
+name: ZeroUI Cloud Agent CI (CA-11)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-11
+        run: exit 1
