@@ -1,0 +1,11 @@
+name: ZeroUI Cloud Agent CI (CA-14)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-14
+        run: |
+          python -m pip install pytest -q
+          python -m pytest .zeroui/cloud-agent/ca-14/fail_test.py -q
