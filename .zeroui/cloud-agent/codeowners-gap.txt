@@ -1,1 +1,1 @@
-zeroui CA-06 missing_codeowners_file
+zeroui CA-06 missing_codeowner_approval
