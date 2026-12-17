@@ -1,0 +1,12 @@
+name: ZeroUI Cloud Agent CI (CA-20)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-20
+        run: |
+          file=.zeroui/cloud-agent/ca-20/unsigned-artifact.bin
+          test -f "$file"
+          grep -q 'BEGIN PGP SIGNATURE' "$file" && exit 1 || exit 1
