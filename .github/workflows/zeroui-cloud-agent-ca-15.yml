@@ -1,0 +1,18 @@
+name: ZeroUI Cloud Agent CI (CA-15)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-15
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path('.zeroui/cloud-agent/ca-15')
+          base = json.loads(root.joinpath('coverage_baseline.json').read_text())
+          cur = json.loads(root.joinpath('coverage_current.json').read_text())
+          if cur['lines']['pct'] >= base['lines']['pct']:
+              sys.exit('coverage drop not reproduced')
+          sys.exit(1)
+          PY
