@@ -2,11 +2,10 @@ name: ZeroUI Cloud Agent CI (CA-21)
 on:
   workflow_dispatch:
 jobs:
-  qualify:
+  zeroui-cloud-agent-ca-21-ci-registration:
     runs-on: ubuntu-latest
     steps:
-      - name: Scenario CA-21
+      - name: Default-branch registration (CA-21)
         run: |
-          test -f .zeroui/cloud-agent/ca-21/failure.marker
-          echo 'Migration check failed'
-          exit 1
+          echo "ZeroUI CA-21 workflow registered on the default branch."
+          echo "Qualification executes only on isolated refs via authorized Cloud Agent dispatch."
