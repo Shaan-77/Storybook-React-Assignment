@@ -2,10 +2,10 @@ name: ZeroUI Cloud Agent CI (CA-14)
 on:
   workflow_dispatch:
 jobs:
-  qualify:
+  zeroui-cloud-agent-ca-14-ci-registration:
     runs-on: ubuntu-latest
     steps:
-      - name: Scenario CA-14
+      - name: Default-branch registration (CA-14)
         run: |
-          python -m pip install pytest -q
-          python -m pytest .zeroui/cloud-agent/ca-14/fail_test.py -q
+          echo "ZeroUI CA-14 workflow registered on the default branch."
+          echo "Qualification executes only on isolated refs via authorized Cloud Agent dispatch."
