@@ -3,13 +3,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
-  zeroui-cloud-agent-pr-check:
+  zeroui-cloud-agent-ca-08-pr-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      - name: ER-068 required check
+      - name: ER-068 required check (CA-08)
         run: |
           if [ -f .zeroui/cloud-agent/ca-08/fail.trigger ]; then
             echo "Controlled failure for CA-08"
