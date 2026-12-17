@@ -1,0 +1,10 @@
+name: ZeroUI Cloud Agent CI (CA-13)
+on:
+  workflow_dispatch:
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scenario CA-13
+        if: false
+        run: echo skipped-by-design
