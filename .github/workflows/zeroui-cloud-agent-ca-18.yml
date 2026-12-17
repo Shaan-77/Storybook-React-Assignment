@@ -2,11 +2,10 @@ name: ZeroUI Cloud Agent CI (CA-18)
 on:
   workflow_dispatch:
 jobs:
-  qualify:
+  zeroui-cloud-agent-ca-18-ci-registration:
     runs-on: ubuntu-latest
     steps:
-      - name: Scenario CA-18
+      - name: Default-branch registration (CA-18)
         run: |
-          test ! -f sbom.spdx.json
-          echo 'SBOM artifact missing (expected for CA-18)'
-          exit 1
+          echo "ZeroUI CA-18 workflow registered on the default branch."
+          echo "Qualification executes only on isolated refs via authorized Cloud Agent dispatch."
