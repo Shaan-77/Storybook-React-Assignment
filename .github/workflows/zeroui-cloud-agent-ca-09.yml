@@ -1,0 +1,10 @@
+name: ZeroUI Cloud Agent PR Check (CA-09)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  zeroui-cloud-agent-pr-check:
+    if: ${{ contains(github.event.pull_request.title, 'ZERUI_CA09_SKIP') == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Required check path when title lacks skip marker"
