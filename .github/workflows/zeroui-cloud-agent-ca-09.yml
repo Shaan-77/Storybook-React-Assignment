@@ -3,8 +3,12 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
-  zeroui-cloud-agent-pr-check:
+  zeroui-cloud-agent-ca-09-pr-check:
     if: ${{ contains(github.event.pull_request.title, 'ZERUI_CA09_SKIP') == false }}
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Required check path when title lacks skip marker"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: ER-069 required check path (CA-09)
+        run: echo "Required check executes when title lacks skip marker"
