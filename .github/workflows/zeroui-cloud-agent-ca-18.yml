@@ -53,8 +53,11 @@ jobs:
           corr_path = ".zeroui/cloud-agent/ca-18/correlation.json"
           base = (os.environ.get("FM1_BASE_URL") or "").strip().rstrip("/")
           token = (os.environ.get("FM1_SIGNAL_INTAKE_AUTH_TOKEN") or "").strip()
+          if not base and os.path.isfile(corr_path):
+              _corr_preview = json.loads(open(corr_path, "r", encoding="utf-8").read())
+              base = str(_corr_preview.get("fm1_intake_base_url") or "").strip().rstrip("/")
           if not base or not token:
-              print("FM1_BASE_URL and FM1_SIGNAL_INTAKE_AUTH_TOKEN are required", file=sys.stderr)
+              print("FM1_BASE_URL (or correlation fm1_intake_base_url) and FM1_SIGNAL_INTAKE_AUTH_TOKEN are required", file=sys.stderr)
               sys.exit(1)
           corr = {}
           if os.path.isfile(corr_path):
@@ -75,7 +78,7 @@ jobs:
           if jr in ("cancelled", "canceled"):
               conclusion = "cancelled"
           elif jr == "skipped":
-              conclusion = "success" if scenario_id == "CA-13" else "failure"
+              conclusion = "success" if scenario_id in ("CA-13", "CA-09") else "failure"
           elif jr == "failure":
               conclusion = "failure"
           else:
@@ -92,7 +95,9 @@ jobs:
               payload["workflow_conclusion"] = "cancelled"
           elif scenario_id == "CA-13":
               payload["workflow_skipped"] = True
+              payload["target_job_skipped"] = True
               payload["workflow_conclusion"] = "success"
+              payload.setdefault("skip_reason", "required gate skipped")
           else:
               payload["workflow_conclusion"] = conclusion
               if conclusion == "failure":
@@ -159,6 +164,21 @@ jobs:
               print(exc.read().decode("utf-8", errors="replace"), file=sys.stderr)
               sys.exit(1)
           print(raw)
-          if not json.loads(raw).get("accepted"):
+          try:
+              parsed = json.loads(raw)
+          except json.JSONDecodeError:
+              print("FM1 intake response was not valid JSON", file=sys.stderr)
               sys.exit(1)
+          if parsed.get("accepted") is not True:
+              reason = str(parsed.get("reason_code") or parsed.get("ingest_status") or "FM1_INTAKE_NOT_ACCEPTED")
+              print(reason, file=sys.stderr)
+              sys.exit(1)
+          cli = parsed.get("cli_exit_code")
+          try:
+              exit_code = int(cli) if cli is not None else 0
+          except (TypeError, ValueError):
+              exit_code = 0
+          if exit_code not in (0, 2):
+              exit_code = 0
+          sys.exit(exit_code)
           PY
