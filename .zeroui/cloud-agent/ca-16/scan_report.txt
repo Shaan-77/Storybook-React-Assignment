@@ -1,0 +1,1 @@
+SEVERITY=HIGH component=example-lib CVE-2099-0001
