@@ -1,0 +1,162 @@
+name: ZeroUI Cloud Agent CI (CA-14)
+on:
+  workflow_dispatch:
+    inputs:
+      zeroui_tenant_id:
+        description: ZeroUI tenant id (Cloud Agent correlation)
+        required: false
+        type: string
+      zeroui_scenario_run_id:
+        description: ZeroUI scenario run id
+        required: false
+        type: string
+      zeroui_scenario_item_id:
+        description: ZeroUI scenario item id
+        required: false
+        type: string
+  push:
+    paths:
+      - '.zeroui/cloud-agent/ca-14/qualification.exec'
+jobs:
+  zeroui-cloud-agent-ca-14-ci:
+    if: ${{ github.event.repository.default_branch != '' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZeroUI isolation scope (CA-14)
+        run: |
+          test -d .zeroui/cloud-agent/ca-14 || {
+            echo "No Cloud Agent qualification scope on this ref; exiting without failure."
+            exit 0
+          }
+      - name: Required test gate (CA-14)
+        run: |
+          python -m pip install pytest -q
+          python -m pytest .zeroui/cloud-agent/ca-14/fail_test.py -q
+
+      - name: Report FM-1 CI signal (CA-14)
+        if: always()
+        env:
+          FM1_BASE_URL: ${{ vars.FM1_BASE_URL }}
+          FM1_SIGNAL_INTAKE_AUTH_TOKEN: ${{ secrets.FM1_SIGNAL_INTAKE_AUTH_TOKEN }}
+          JOB_RESULT: ${{ job.status }}
+          ZERUI_TENANT_ID: ${{ github.event.inputs.zeroui_tenant_id }}
+          ZERUI_SCENARIO_RUN_ID: ${{ github.event.inputs.zeroui_scenario_run_id }}
+          ZERUI_SCENARIO_ITEM_ID: ${{ github.event.inputs.zeroui_scenario_item_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          scenario_id = "CA-14"
+          job_result = os.environ.get('JOB_RESULT', '')
+          corr_path = ".zeroui/cloud-agent/ca-14/correlation.json"
+          base = (os.environ.get("FM1_BASE_URL") or "").strip().rstrip("/")
+          token = (os.environ.get("FM1_SIGNAL_INTAKE_AUTH_TOKEN") or "").strip()
+          if not base or not token:
+              print("FM1_BASE_URL and FM1_SIGNAL_INTAKE_AUTH_TOKEN are required", file=sys.stderr)
+              sys.exit(1)
+          corr = {}
+          if os.path.isfile(corr_path):
+              corr = json.loads(open(corr_path, "r", encoding="utf-8").read())
+          for key in ("zeroui_tenant_id", "zeroui_scenario_run_id", "zeroui_scenario_item_id"):
+              env_key = key.upper()
+              if os.environ.get(env_key):
+                  corr[key.removeprefix("zeroui_")] = os.environ[env_key]
+          tenant = str(corr.get("tenant_id") or corr.get("zeroui_tenant_id") or "").strip()
+          run_id = str(corr.get("scenario_run_id") or "").strip()
+          item_id = str(corr.get("scenario_item_id") or "").strip()
+          event_type = str(corr.get("event_type_id") or "").strip()
+          er_id = str(corr.get("er_id") or "").strip()
+          if not tenant or not event_type:
+              print("correlation.json missing tenant_id/event_type_id", file=sys.stderr)
+              sys.exit(1)
+          jr = str(job_result or "").strip().lower()
+          if jr in ("cancelled", "canceled"):
+              conclusion = "cancelled"
+          elif jr == "skipped":
+              conclusion = "success" if scenario_id == "CA-13" else "failure"
+          elif jr == "failure":
+              conclusion = "failure"
+          else:
+              conclusion = "success" if scenario_id == "CA-13" else "failure"
+          payload = dict(corr.get("fm1_payload") or {})
+          payload["conclusion"] = conclusion
+          payload["repository"] = os.environ.get("GITHUB_REPOSITORY") or payload.get("repository") or ""
+          payload["branch"] = corr.get("target_branch") or os.environ.get("GITHUB_REF_NAME") or payload.get("branch") or ""
+          payload["head_sha"] = os.environ.get("GITHUB_SHA") or payload.get("head_sha") or ""
+          payload["er_id"] = er_id or payload.get("er_id") or ""
+          payload["scenario_id"] = scenario_id
+          if conclusion == "cancelled":
+              payload["workflow_cancelled"] = True
+              payload["workflow_conclusion"] = "cancelled"
+          elif scenario_id == "CA-13":
+              payload["workflow_skipped"] = True
+              payload["workflow_conclusion"] = "success"
+          else:
+              payload["workflow_conclusion"] = conclusion
+              if conclusion == "failure":
+                  payload["workflow_failed"] = True
+          provider_ids = {
+              "conclusion": conclusion,
+              "github_run_id": int(os.environ.get("GITHUB_RUN_ID") or "0") or None,
+              "github_run_attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT") or "1"),
+              "after_sha": os.environ.get("GITHUB_SHA") or "",
+              "target_branch": corr.get("target_branch") or "",
+              "pr_number": corr.get("pr_number"),
+          }
+          trace = f"cloud-agent-ca-{run_id}-{item_id}" if run_id and item_id else f"gha-{os.environ.get('GITHUB_RUN_ID')}"
+          source_event = f"github-actions-run:{os.environ.get('GITHUB_RUN_ID')}:{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
+          body = {
+              "schema_version": "1",
+              "event_type_id": event_type,
+              "source_system": "ci_cd",
+              "signal_method": "pipeline_job",
+              "provider": "github_actions",
+              "trace_id": trace,
+              "tenant_id": tenant,
+              "repository": os.environ.get("GITHUB_REPOSITORY") or "",
+              "branch": payload.get("branch") or "",
+              "commit_hash": os.environ.get("GITHUB_SHA") or "",
+              "commit_sha": os.environ.get("GITHUB_SHA") or "",
+              "workflow_run_id": os.environ.get("GITHUB_RUN_ID") or "",
+              "pipeline_id": os.environ.get("GITHUB_RUN_ID") or trace,
+              "job_id": os.environ.get("GITHUB_JOB") or "",
+              "source_event_id": source_event,
+              "payload": payload,
+              "raw_metadata": {
+                  "ci_runner_marker": "github_actions",
+                  "ci_runner_detected": True,
+                  "ci_proof_scope": "actual_ci_runner_proven",
+                  "evidence_origin": "github_actions_runner",
+                  "webhook_delivery": False,
+                  "scenario_id": scenario_id,
+                  "scenario_run_id": run_id,
+                  "scenario_item_id": item_id,
+                  "er_id": er_id,
+                  "github_run_id": int(os.environ.get("GITHUB_RUN_ID") or "0") or None,
+                  "github_run_attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT") or "1"),
+                  "head_sha": os.environ.get("GITHUB_SHA") or "",
+                  "workflow_conclusion": conclusion,
+                  "provider_object_ids": provider_ids,
+              },
+          }
+          url = base + "/fm1/v1/ci/signals"
+          req = urllib.request.Request(
+              url,
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer " + token,
+                  "X-FM1-Signal-Intake-Auth-Token": token,
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=45) as resp:
+                  raw = resp.read().decode("utf-8")
+          except urllib.error.HTTPError as exc:
+              print(exc.read().decode("utf-8", errors="replace"), file=sys.stderr)
+              sys.exit(1)
+          print(raw)
+          if not json.loads(raw).get("accepted"):
+              sys.exit(1)
+          PY
