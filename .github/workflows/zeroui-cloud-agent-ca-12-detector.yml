@@ -59,7 +59,7 @@ jobs:
               print("target run attempt mismatch", file=sys.stderr)
               sys.exit(1)
           def _norm_wf_path(path):
-              text = str(path or "").strip().replace("\", "/")
+              text = str(path or "").strip().replace("\\", "/")
               if text.startswith("./"):
                   text = text[2:]
               return text.lower()
