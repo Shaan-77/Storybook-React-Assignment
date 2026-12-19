@@ -1,0 +1,34 @@
+name: ZeroUI Cloud Agent CI (CA-12)
+on:
+  workflow_dispatch:
+    inputs:
+      zeroui_tenant_id:
+        description: ZeroUI tenant id (Cloud Agent correlation)
+        required: false
+        type: string
+      zeroui_scenario_run_id:
+        description: ZeroUI scenario run id
+        required: false
+        type: string
+      zeroui_scenario_item_id:
+        description: ZeroUI scenario item id
+        required: false
+        type: string
+  push:
+    paths:
+      - '.zeroui/cloud-agent/ca-12/qualification.exec'
+jobs:
+  zeroui-cloud-agent-ca-12-ci:
+    if: ${{ github.event.repository.default_branch != '' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZeroUI isolation scope (CA-12)
+        run: |
+          test -d .zeroui/cloud-agent/ca-12 || {
+            echo "No Cloud Agent qualification scope on this ref; exiting without failure."
+            exit 0
+          }
+      - name: Await cancel (CA-12)
+        run: sleep 120
+
