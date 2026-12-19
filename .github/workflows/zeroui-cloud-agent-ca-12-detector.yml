@@ -58,16 +58,38 @@ jobs:
           if run_attempt != attempt:
               print("target run attempt mismatch", file=sys.stderr)
               sys.exit(1)
-          if expected_wf and str(run.get("path") or "") != expected_wf:
+          def _norm_wf_path(path):
+              text = str(path or "").strip().replace("\", "/")
+              if text.startswith("./"):
+                  text = text[2:]
+              return text.lower()
+
+          if expected_wf and _norm_wf_path(run.get("path") or "") != _norm_wf_path(expected_wf):
               print("target workflow path mismatch", file=sys.stderr)
               sys.exit(1)
-          corr = trigger
+          file_corr = {}
           if os.path.isfile(corr_path):
-              corr = {**json.loads(open(corr_path, "r", encoding="utf-8").read()), **trigger}
-          base = (os.environ.get("FM1_BASE_URL") or corr.get("fm1_intake_base_url") or "").strip().rstrip("/")
+              file_corr = json.loads(open(corr_path, "r", encoding="utf-8").read())
+          corr = {**trigger, **file_corr}
+          for _gov_key in (
+              "target_branch",
+              "fm1_payload",
+              "release_id",
+              "tenant_id",
+              "scenario_run_id",
+              "scenario_item_id",
+              "er_id",
+              "event_type_id",
+          ):
+              if file_corr.get(_gov_key) not in (None, "", {}):
+                  corr[_gov_key] = file_corr[_gov_key]
+          base = (corr.get("fm1_intake_base_url") or os.environ.get("FM1_BASE_URL") or "").strip().rstrip("/")
           fm1_token = (os.environ.get("FM1_SIGNAL_INTAKE_AUTH_TOKEN") or "").strip()
-          if not base or not fm1_token:
-              print("FM1_BASE_URL and FM1_SIGNAL_INTAKE_AUTH_TOKEN are required", file=sys.stderr)
+          if not base:
+              print("FM1 intake base URL is not configured (set repository Actions variable FM1_BASE_URL or fm1_intake_base_url in cancel-detector trigger)", file=sys.stderr)
+              sys.exit(1)
+          if not fm1_token:
+              print("FM1_SIGNAL_INTAKE_AUTH_TOKEN is not configured for this workflow", file=sys.stderr)
               sys.exit(1)
           tenant = str(corr.get("tenant_id") or "").strip()
           event_type = str(corr.get("event_type_id") or "ci.workflow.cancelled").strip()
