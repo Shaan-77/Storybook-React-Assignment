@@ -1,0 +1,164 @@
+name: ZeroUI Cloud Agent CI (CA-12 detector)
+on:
+  push:
+    paths:
+      - '.zeroui/cloud-agent/ca-12/cancel-detector.trigger.json'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  zeroui-cloud-agent-ca-12-cancel-detector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build cancelled-run evidence and report FM-1 (CA-12)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FM1_BASE_URL: ${{ vars.FM1_BASE_URL }}
+          FM1_SIGNAL_INTAKE_AUTH_TOKEN: ${{ secrets.FM1_SIGNAL_INTAKE_AUTH_TOKEN }}
+          TRIGGER_PATH: .zeroui/cloud-agent/ca-12/cancel-detector.trigger.json
+          CORR_PATH: .zeroui/cloud-agent/ca-12/correlation.json
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          trigger_path = os.environ.get("TRIGGER_PATH") or ""
+          corr_path = os.environ.get("CORR_PATH") or ""
+          if not trigger_path or not os.path.isfile(trigger_path):
+              print("cancel-detector trigger missing", file=sys.stderr)
+              sys.exit(1)
+          trigger = json.loads(open(trigger_path, "r", encoding="utf-8").read())
+          run_id = int(trigger.get("target_github_run_id") or 0)
+          attempt = int(trigger.get("target_github_run_attempt") or 1)
+          expected_sha = str(trigger.get("expected_head_sha") or "").strip()
+          expected_wf = str(trigger.get("expected_workflow_path") or "").strip()
+          repo = os.environ.get("GITHUB_REPOSITORY") or ""
+          token = (os.environ.get("GITHUB_TOKEN") or "").strip()
+          if run_id <= 0 or not repo or not token:
+              print("detector missing run id, repo, or github token", file=sys.stderr)
+              sys.exit(1)
+          api = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
+          req = urllib.request.Request(api, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+          try:
+              with urllib.request.urlopen(req, timeout=45) as resp:
+                  run = json.loads(resp.read().decode())
+          except urllib.error.HTTPError as exc:
+              print(exc.read().decode("utf-8", errors="replace"), file=sys.stderr)
+              sys.exit(1)
+          conclusion = str(run.get("conclusion") or "").lower()
+          head_sha = str(run.get("head_sha") or "")
+          run_attempt = int(run.get("run_attempt") or 1)
+          if conclusion not in {"cancelled", "canceled"}:
+              print(f"target run not cancelled: {conclusion}", file=sys.stderr)
+              sys.exit(1)
+          if expected_sha and head_sha != expected_sha:
+              print("target run head_sha mismatch", file=sys.stderr)
+              sys.exit(1)
+          if run_attempt != attempt:
+              print("target run attempt mismatch", file=sys.stderr)
+              sys.exit(1)
+          def _norm_wf_path(path):
+              text = str(path or "").strip().replace("\\", "/")
+              if text.startswith("./"):
+                  text = text[2:]
+              return text.lower()
+
+          if expected_wf and _norm_wf_path(run.get("path") or "") != _norm_wf_path(expected_wf):
+              print("target workflow path mismatch", file=sys.stderr)
+              sys.exit(1)
+          file_corr = {}
+          if os.path.isfile(corr_path):
+              file_corr = json.loads(open(corr_path, "r", encoding="utf-8").read())
+          corr = {**trigger, **file_corr}
+          for _gov_key in (
+              "target_branch",
+              "fm1_payload",
+              "release_id",
+              "tenant_id",
+              "scenario_run_id",
+              "scenario_item_id",
+              "er_id",
+              "event_type_id",
+          ):
+              if file_corr.get(_gov_key) not in (None, "", {}):
+                  corr[_gov_key] = file_corr[_gov_key]
+          base = (corr.get("fm1_intake_base_url") or os.environ.get("FM1_BASE_URL") or "").strip().rstrip("/")
+          fm1_token = (os.environ.get("FM1_SIGNAL_INTAKE_AUTH_TOKEN") or "").strip()
+          if not base:
+              print("FM1 intake base URL is not configured (set repository Actions variable FM1_BASE_URL or fm1_intake_base_url in cancel-detector trigger)", file=sys.stderr)
+              sys.exit(1)
+          if not fm1_token:
+              print("FM1_SIGNAL_INTAKE_AUTH_TOKEN is not configured for this workflow", file=sys.stderr)
+              sys.exit(1)
+          tenant = str(corr.get("tenant_id") or "").strip()
+          event_type = str(corr.get("event_type_id") or "ci.workflow.cancelled").strip()
+          er_id = str(corr.get("er_id") or "ER-056").strip()
+          scenario_id = "CA-12"
+          run_scenario = str(corr.get("scenario_run_id") or "").strip()
+          item_id = str(corr.get("scenario_item_id") or "").strip()
+          payload = dict(corr.get("fm1_payload") or {})
+          payload.update(workflow_cancelled=True, workflow_conclusion="cancelled", conclusion="cancelled")
+          payload["repository"] = repo
+          payload["head_sha"] = head_sha
+          payload["branch"] = corr.get("target_branch") or ""
+          payload["er_id"] = er_id
+          payload["scenario_id"] = scenario_id
+          body = {
+              "schema_version": "1",
+              "event_type_id": event_type,
+              "source_system": "ci_cd",
+              "signal_method": "pipeline_job",
+              "provider": "github_actions",
+              "trace_id": f"cloud-agent-ca-{run_scenario}-{item_id}" if run_scenario and item_id else f"gha-detector-{run_id}",
+              "tenant_id": tenant,
+              "repository": repo,
+              "branch": payload.get("branch") or "",
+              "commit_hash": head_sha,
+              "commit_sha": head_sha,
+              "workflow_run_id": str(os.environ.get("GITHUB_RUN_ID") or ""),
+              "pipeline_id": str(os.environ.get("GITHUB_RUN_ID") or ""),
+              "source_event_id": f"github-actions-run:{run_id}:{attempt}",
+              "payload": payload,
+              "raw_metadata": {
+                  "ci_runner_marker": "github_actions",
+                  "ci_runner_detected": True,
+                  "ci_proof_scope": "actual_ci_runner_proven",
+                  "evidence_origin": "github_actions_runner",
+                  "webhook_delivery": False,
+                  "scenario_id": scenario_id,
+                  "scenario_run_id": run_scenario,
+                  "scenario_item_id": item_id,
+                  "er_id": er_id,
+                  "github_run_id": run_id,
+                  "github_run_attempt": attempt,
+                  "target_github_run_id": run_id,
+                  "head_sha": head_sha,
+                  "workflow_conclusion": "cancelled",
+                  "detector_workflow": True,
+              },
+          }
+          url = base + "/fm1/v1/ci/signals"
+          req2 = urllib.request.Request(
+              url,
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "Authorization": f"Bearer " + fm1_token,
+                  "X-FM1-Signal-Intake-Auth-Token": fm1_token,
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req2, timeout=45) as resp:
+                  raw = resp.read().decode("utf-8")
+          except urllib.error.HTTPError as exc:
+              print(exc.read().decode("utf-8", errors="replace"), file=sys.stderr)
+              sys.exit(1)
+          print(raw)
+          parsed = json.loads(raw)
+          if parsed.get("accepted") is not True:
+              sys.exit(1)
+          cli = int(parsed.get("cli_exit_code") or 0)
+          sys.exit(cli if cli in (0, 2) else 0)
+          PY
