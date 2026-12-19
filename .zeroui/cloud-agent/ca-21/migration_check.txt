@@ -1,0 +1,1 @@
+MIGRATION_CHECK=FAILED pending_index=idx_sample
